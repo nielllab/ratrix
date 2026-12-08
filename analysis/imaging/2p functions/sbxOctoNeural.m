@@ -573,7 +573,7 @@ if selectPts==2;
 end
 
 %%% plot dF/F traces for random subediset
-np = 5;
+np = 4;
 for clust = 1:nclust
     cells = find(c== clust);
     cell_list((1:np) + (clust-1)*np) = cells(ceil(rand(np,1)*length(cells)));

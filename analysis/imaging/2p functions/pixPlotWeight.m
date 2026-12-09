@@ -23,7 +23,7 @@ if showAll
         meanimg = nanmedian(trialmean(:,:,stimOrder==i),3);
         figure
         data_im = mat2im(meanimg,jet,range);
-        imshow(imresize(data_im.*normgreen,0.5)); axis equal; axis off; colormap jet
+        imshow(imresize(data_im.*normgreen,2)); axis equal; axis off; colormap jet
         if gratingTitle & exist('freq','var')
             title(sprintf('theta %0.0f sf %0.2f',orient(i),freq(i)),'Fontsize',8);
         end

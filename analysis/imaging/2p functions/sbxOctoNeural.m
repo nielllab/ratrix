@@ -458,25 +458,35 @@ dFmean = nanmedian(dFrepeats,3);
 
 %%% make dF matrix for clustering
 
-%%% this version trims off two timepoints at beginning and end
-dFclust=zeros(size(dF,1),floor(cycWindow-4)*nstim,max(nStimRep))+NaN;
-for i = 1:nstim
-    repList = find(stimOrder==i);
-    for r = 1:nStimRep(i)
-        dFclust(:,(i-1)*floor(cycWindow-4) + (1:floor(cycWindow-4)),r) = dF(:,round((repList(r)-1)*cycLength)+(3:floor(cycWindow-2))) - repmat(mean(dF(:,round((repList(r)-1)*cycLength)+(1:2)),2),[1 floor(cycWindow-4)]);
-    end
-end
-
 %dFclust = dFmean; %%% or just use full dFmean
-dFclust = nanmedian(dFclust,3);
+clustdata_opt = input('cluster on visual responses (1) or full trace (2) : ');
+
+if clustdata_opt==1
+    %%% this version trims off two timepoints at beginning and end
+    dFclust=zeros(size(dF,1),floor(cycWindow-4)*nstim,max(nStimRep))+NaN;
+    for i = 1:nstim
+        repList = find(stimOrder==i);
+        for r = 1:nStimRep(i)
+            dFclust(:,(i-1)*floor(cycWindow-4) + (1:floor(cycWindow-4)),r) = dF(:,round((repList(r)-1)*cycLength)+(3:floor(cycWindow-2))) - repmat(mean(dF(:,round((repList(r)-1)*cycLength)+(1:2)),2),[1 floor(cycWindow-4)]);
+        end
+    end
+
+
+    dFclust = nanmedian(dFclust,3);
 
 % dFclust = dFclust./repmat(max(dFclust,[],2),[1 size(dFclust,2)]);  %% normalize by max response
 % dFclust = imresize(dFclust,[size(dFclust,1) size(dFclust,2)*0.5]); %%% downsample to improve SNR
 dFclust = imresize(dFclust,[size(dFclust,1) 0.5*size(dFclust,2)]);   %%% downsample to improve SNR
 dFclust(dFclust>0.2) = 0.2; dFclust(dFclust<0)=0;
-figure
-imagesc(dFclust,[-0.05 0.2])
+
 %imagesc(dFclust,[-1 1])
+
+elseif clustdata_opt==2
+dFclust = dF*0.5; %% added 120726 - clusters on whole trace, not based on stim
+dFclust = imresize(dFclust,[size(dFclust,1) 0.5*size(dFclust,2)]);   %%% downsample to improve SNR
+end
+
+
 
 %%% cluster responses from selected traces
 %dist = pdist(dF,'correlation');  %%% sort based on whole timecourse
@@ -491,12 +501,12 @@ display('doing dendrogram')
 
 axis off
 subplot(3,4,[2 3 4 6 7 8 10 11 12 ]);
-imagesc(dFmean(perm,:),[-0.1 0.4]); axis xy ; xlabel('selected traces based on dF'); colormap jet ;   %%% show sorted data
+imagesc(dFclust(perm,:),[-0.1 0.4]); axis xy ; xlabel('selected traces based on dF'); colormap jet ;   %%% show sorted data
 hold on;
 
-for i = 1:nstim
-    plot([i*cycWindow i*cycWindow]+0.5,[1 length(perm)],'k');
-end
+% for i = 1:nstim
+%     plot([i*cycWindow i*cycWindow]+0.5,[1 length(perm)],'k');
+% end
 if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
 
 %%% select number of clusters you want
@@ -554,7 +564,7 @@ end
 title(sprintf('%u Clusters',nclust));
 if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
 
-cols = hsv(nclust);
+cols = hsv(nclust+1);
 
 if selectPts==2;
     % img = zeros(size(ops.max_proj,1),size(ops.max_proj,2),3);
@@ -591,6 +601,16 @@ ylim([0 np*nclust+2]); xlim([0 180]); xticks(0:60:180);
 xlabel('secs'); ylabel('cell #');  title('dF/F')
 if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
 
+for i = 1:nclust;
+    clustavg_trace(i,:) = nanmean(dF(c==i,:),1);
+end
+figure
+hold on
+for i = 1:nclust
+    plot((1:length(clustavg_trace))*dtr,clustavg_trace(i,:)+ (nclust - i), 'Color',0.9*cols(i,:));
+end
+xlabel('secs'); ylabel('cluster'); title('mean dF/F trace per cluster')
+if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
 
 
 if selectPts==2 & nstim ==17;  % some grating analysis
@@ -662,19 +682,19 @@ for clust = 1:nclust
     
     %%% heatmap average timecourse
     subplot(2,2,2);
-    imagesc(dFmean(c==clust,:),[-0.1 0.4]); axis xy % was df
+    imagesc(dFclust(c==clust,:),[-0.1 0.4]); axis xy % was df
     title(sprintf('clust %d',clust)); hold on
     
-    for i = 1:nstim
-        plot([i*cycWindow i*cycWindow]+0.5,[1 sum(clust==c)],'k');
-    end
+%     for i = 1:nstim
+%         plot([i*cycWindow i*cycWindow]+0.5,[1 sum(clust==c)],'k');
+%     end
     colormap jet;freezeColors;colormap gray;
     
     %%% timecourse of this cluster, for each repeat
     subplot(2,2,4);
     plot((0:size(dFrepeats,2)-1)/cycWindow + 1, squeeze(mean(dFrepeats(c==clust,:,:),1))); hold on
     plot((0:size(dFrepeats,2)-1)/cycWindow + 1, squeeze(mean(nanmedian(dFrepeats(c==clust,:,:),3),1)),'g','LineWidth',2)
-    xlabel('stim #'); xlim([1 nstim+1]); ylim([-0.05 0.2])
+    xlabel('stim #'); xlim([1 nstim+1]); ylim([-0.05 0.2]) % was 0.2 1201726
     title('mean of cluster, multiple repeats');
     for i = 1:nstim;
         plot([i i ],[0  0.5],'k:');
@@ -774,7 +794,7 @@ for clust = 1:nclust
             subplot(4,6,loc(cond))
             plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)));
             % title(sprintf('c %0.1f loc %i dir %i',contrast(cond*2-rep),positionX(cond*2-rep),orient(cond*2-rep)));
-            ylim([-0.05 0.25]);
+            ylim([-0.05 0.25]); % was 0.25 on 120726
         end
         if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
         figure

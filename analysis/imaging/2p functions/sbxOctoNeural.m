@@ -792,8 +792,10 @@ for clust = 1:nclust
             loc = [1 7 13 19 2 8 14 20 3 9 15 21 4 10 16 22 5 11 17 23 6 12 18 24]; %%% map stim order onto subplot
             
             subplot(4,6,loc(cond))
-            plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)));
-            % title(sprintf('c %0.1f loc %i dir %i',contrast(cond*2-rep),positionX(cond*2-rep),orient(cond*2-rep)));
+            %plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)));
+              plot(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)),5));
+
+              % title(sprintf('c %0.1f loc %i dir %i',contrast(cond*2-rep),positionX(cond*2-rep),orient(cond*2-rep)));
             ylim([-0.05 0.25]); % was 0.25 on 120726
         end
         if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
@@ -863,6 +865,7 @@ for clust = 1:nclust
     plot((0:size(dFrepeats,2)-1)/cycWindow+1,mean(dFmean(c==clust,:,:),1),'Color',colors(clust,:));
 end;
 hold on
+
 for i = 1:nstim;
     plot([i i ],[0 0.2],'k:');
 end

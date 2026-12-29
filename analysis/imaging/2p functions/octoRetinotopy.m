@@ -28,7 +28,7 @@ end
 
 clear meanImg
 for i = 1:nstim;
-    meanImg(:,:,i) = nanmean(trialmeanfilt(:,:,stimOrder==i),3);
+    meanImg(:,:,i) = nanmean(trialmeanfilt(:,:,stimOrder==i),3); %%% changed to median on 122926
 end
 meanImg(meanImg<0.025)=0;
 

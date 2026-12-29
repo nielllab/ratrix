@@ -474,23 +474,29 @@ if clustdata_opt==1
     for i = 1:nstim
         repList = find(stimOrder==i);
         for r = 1:nStimRep(i)
-            dFclust(:,(i-1)*floor(cycWindow-4) + (1:floor(cycWindow-4)),r) = dF(:,round((repList(r)-1)*cycLength)+(3:floor(cycWindow-2))) - repmat(mean(dF(:,round((repList(r)-1)*cycLength)+(1:2)),2),[1 floor(cycWindow-4)]);
+           % dFclust(:,(i-1)*floor(cycWindow-4) + (1:floor(cycWindow-4)),r) = dF(:,round((repList(r)-1)*cycLength)+(3:floor(cycWindow-2))) - repmat(mean(dF(:,round((repList(r)-1)*cycLength)+(1:2)),2),[1 floor(cycWindow-4)]);
+            % fixed 1 sec timing lag 122926
+            onsetFrame = round(stimTimes(repList(r))/dt);
+            trace = dF(:,onsetFrame+(3:floor(cycWindow-2))) - ...
+                repmat(mean(dF(:,onsetFrame+(1:2)),2),[1 floor(cycWindow-4)]);
+            dFclust(:,(i-1)*floor(cycWindow-4) + (1:floor(cycWindow-4)),r) = medfilt1(trace,3,[],2); %%% add median 122926              
         end
-    end
-
-
+    end  
     dFclust = nanmedian(dFclust,3);
-
-% dFclust = dFclust./repmat(max(dFclust,[],2),[1 size(dFclust,2)]);  %% normalize by max response
-% dFclust = imresize(dFclust,[size(dFclust,1) size(dFclust,2)*0.5]); %%% downsample to improve SNR
-dFclust = imresize(dFclust,[size(dFclust,1) 0.5*size(dFclust,2)]);   %%% downsample to improve SNR
-dFclust(dFclust>0.2) = 0.2; dFclust(dFclust<0)=0;
-
-%imagesc(dFclust,[-1 1])
-
+    % dFclust = dFclust./repmat(max(dFclust,[],2),[1 size(dFclust,2)]);  %% normalize by max response
+    % dFclust = imresize(dFclust,[size(dFclust,1) size(dFclust,2)*0.5]); %%% downsample to improve SNR
+    dFclust = imresize(dFclust,[size(dFclust,1) 0.5*size(dFclust,2)]);   %%% downsample to improve SNR
+    if gc==1
+        dFclust(dFclust>0.2) = 0.2; dFclust(dFclust<0)=0;
+    elseif gc==2
+        dFclust(dFclust>0.5) = 0.5; dFclust(dFclust<0)=0;
+    end
+    
+    %imagesc(dFclust,[-1 1])
+    
 elseif clustdata_opt==2
-dFclust = dF*0.5; %% added 120726 - clusters on whole trace, not based on stim
-dFclust = imresize(dFclust,[size(dFclust,1) 0.5*size(dFclust,2)]);   %%% downsample to improve SNR
+    dFclust = dF*0.5; %% added 120726 - clusters on whole trace, not based on stim
+    dFclust = imresize(dFclust,[size(dFclust,1) 0.5*size(dFclust,2)]);   %%% downsample to improve SNR
 end
 
 
@@ -508,7 +514,7 @@ display('doing dendrogram')
 
 axis off
 subplot(3,4,[2 3 4 6 7 8 10 11 12 ]);
-imagesc(dFclust(perm,:),[-0.1 0.4]); axis xy ; xlabel('selected traces based on dF'); colormap jet ;   %%% show sorted data
+imagesc(dFclust(perm,:),df_yrange); axis xy ; xlabel('selected traces based on dF'); colormap jet ;   %%% show sorted data
 hold on;
 
 % for i = 1:nstim
@@ -597,6 +603,13 @@ for clust = 1:nclust
     color_list((1:np) + (clust-1)*np,:)= repmat(cols(clust,:),[np 1]);
 end
 
+%%% scale cluster traces differently for cal520
+if gc==1
+    cl_scale = 2;
+else
+    cl_scale = 1;
+end
+
 figure
 hold on
 range = 1:min(3000,length(dF));
@@ -611,10 +624,12 @@ if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',p
 for i = 1:nclust;
     clustavg_trace(i,:) = nanmean(dF(c==i,:),1);
 end
+
+
 figure
 hold on
 for i = 1:nclust
-    plot((1:length(clustavg_trace))*dtr,clustavg_trace(i,:)+ (nclust - i), 'Color',0.9*cols(i,:));
+    plot((1:length(clustavg_trace))*dtr,clustavg_trace(i,:)+ (nclust - i)/cl_scale, 'Color',0.9*cols(i,:));
 end
 xlabel('secs'); ylabel('cluster'); title('mean dF/F trace per cluster')
 if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
@@ -822,7 +837,8 @@ for clust = 1:nclust
             subplot(4,6,loc(cond))
             %plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)));
               plot(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)),3));
-
+              hold on
+              plot(nanmedian(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)),3),2),'k','LineWidth',2);
               % title(sprintf('c %0.1f loc %i dir %i',contrast(cond*2-rep),positionX(cond*2-rep),orient(cond*2-rep)));
             ylim(df_yrange); % was 0.25 on 120726
         end
@@ -866,9 +882,13 @@ for clust = 1:nclust
             set(gcf,'defaultAxesColorOrder',jet(size(dFrepsAll,4)));
             for cond=1:24
                 subplot(4,6,loc(cond))
-                    plot(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond+rep*24,:),1)),3));
-       %  plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond + rep*24,:),1)));
+                plot(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond+rep*24,:),1)),3));
+                %  plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond + rep*24,:),1)));
                 % title(sprintf('c %0.1f loc %i dir %i',contrast(cond*2-rep),positionX(cond*2-rep),orient(cond*2-rep)));
+                
+                hold on
+                plot(nanmedian(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond+rep*24,:),1)),3),2),'k','LineWidth',2);
+                
                 ylim(df_yrange);
             end
             if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
@@ -917,7 +937,7 @@ gratingTitle=0; %%% titles for grating figs?
 evRange = 10:20; baseRange = 1:5; %%% timepoints for evoked and baseline activity
 tcRange = 30; %original value
 tcRange = cycWindow+5; %updated 012224
-tcRange = max(30,tcRange);
+tcRange = max(30,tcRange);  %%% was 30 
 evRange = 6:tcRange; baseRange = 1:5; %%% timepoints for evoked and baseline activity
 
 

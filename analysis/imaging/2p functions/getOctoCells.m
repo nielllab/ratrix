@@ -263,7 +263,7 @@ elseif selectPts ==2 | selectPts==3
     if selectPts ==2
         clear dF
         for c = 1:ncells
-            dF(c,:) = (F(goodcells(c),:) - mean(F(goodcells(c),:)))/mean(F(goodcells(c,:)));
+            dF(c,:) = (F(goodcells(c),:) - mean(F(goodcells(c),:)))/mean(F(goodcells(c),:));
         end
         F = F(goodcells,:);
         stat = stat(goodcells);
@@ -273,7 +273,7 @@ elseif selectPts ==2 | selectPts==3
         load(fullfile(s2p_path, s2p_redfile));
         for c = 1:ncells
             greenred = F./F_chan2;
-            dF(c,:) = (greenred(goodcells(c),:) - mean(greenred(goodcells(c),:)))/mean(greenred(goodcells(c,:)));
+            dF(c,:) = (greenred(goodcells(c),:) - mean(greenred(goodcells(c),:)))/mean(greenred(goodcells(c),:));
             
         end
         green = F(goodcells,:);

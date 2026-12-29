@@ -5,7 +5,13 @@ szx = ncol; szy=nrow;
 filt = fspecial('gaussian',[10  10],1);
 trialmeanfilt = imfilter(trialmean,filt);
 
-nstim = 2*szx*szy;
+if nstim==48 %%% normal 6x4
+    nreps=2;
+elseif nstim==24
+    nreps=1;
+end
+
+nstim = nreps*szx*szy;
 nloc = szx*szy;
 x = ones(nstim,1);
 y= ones(nstim,1);
@@ -26,7 +32,7 @@ for i = 1:nstim;
 end
 meanImg(meanImg<0.025)=0;
 
-for rep=1:2 %%% off and on
+for rep=1:nreps %%% off and on
     xmap = 0; ymap =0;
     onrange = nloc*(rep-1) + (1:nloc) ;
     for i = onrange %%% only take on (or off) responses

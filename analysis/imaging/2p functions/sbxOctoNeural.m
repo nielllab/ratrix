@@ -38,6 +38,13 @@ else
     %     Opt.SaveOutput = 0;
 end
 
+gc = input('scale plots for cal520 (1) or gcamp (2) : ');
+if gc ==1
+    df_yrange = [-0.05 0.25];
+else
+    df_yrange = [-0.1 0.5];
+end
+
 if isfield(Opt,'cellrange')
     pts_range = Opt.cellrange;
 else
@@ -111,7 +118,7 @@ imagesc(greenCrop>thresh);
 % number of frames per cycle
 cycLength = median(diff(phasetimes))/dt
 % number of frames in window around each cycle. min of 4 secs, or actual cycle length + 2
-cycWindow = round(max(2/dt,cycLength));
+cycWindow = round(max(2/dt,cycLength)); %% was 2 on 121426
 
 stimTimes = phasetimes;   %%% we call them phasetimes in behavior, but better to call it stimTimes here
 startFrame = round((stimTimes(1)-1)/dt);
@@ -360,7 +367,7 @@ for i = 1:nstim
     for r = 1:nStimRep(i)
         startFrame = stimTimes(repList(r))/dt;
         dFrepeats(:,(i-1)*cycWindow + (1:cycWindow),r) = dF(:,round(startFrame+(1:cycWindow))) - repmat(dF(:,round(startFrame+1)),[1 floor(cycWindow)]);
-        dFrepsAll(:,:,i,r) =  dF(:,round(startFrame+(1:cycWindow))) - repmat(nanmedian(dF(:,round(startFrame+(1:5))),2),[1 floor(cycWindow)]); %% update to average over baseline
+        dFrepsAll(:,:,i,r) =  dF(:,round(startFrame+(1:cycWindow))) - repmat(nanmedian(dF(:,round(startFrame+(1:2))),2),[1 floor(cycWindow)]); %% update to average over baseline
         %dFrepeats(:,(i-1)*cycWindow + (1:cycWindow),r) = dF(:,round((repList(r)-1)*cycLength)+(1:cycWindow)) - repmat(dF(:,round((repList(r)-1)*cycLength)+1),[1 floor(cycWindow)]);
         
     end
@@ -612,6 +619,27 @@ end
 xlabel('secs'); ylabel('cluster'); title('mean dF/F trace per cluster')
 if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
 
+for i = 1:nclust
+    figure
+      plot((1:length(clustavg_trace))*dt,clustavg_trace(i,:), 'Color',0.9*cols(i,:));
+     hold on
+     for i = 1:length(stimTimes)
+         plot([stimTimes(i) stimTimes(i)],[0 0.5]);
+         text(stimTimes(i), 0.5, num2str(stimOrder(i)));
+     end
+end
+
+for i = 1:nclust
+    figure
+      plot(clustavg_trace(i,:), 'Color',0.9*cols(i,:));
+     hold on
+     for i = 1:length(stimTimes)
+         plot([startFrames(i) startFrames(i)],[0 0.5]);
+         text(startFrames(i), 0.5, num2str(stimOrder(i)));
+     end
+end
+
+
 
 if selectPts==2 & nstim ==17;  % some grating analysis
     
@@ -740,27 +768,27 @@ for clust = 1:nclust
                 subplot(3,3,loc(cond))
                 % plot((0:(length(r)-1))*dt,squeeze(nanmean(dFrepsAll(c==clust,r,cond*2-rep,:),1)),'Color',0.9*cols(clust,:));
                 plot((0:(length(r)-1))*dt, squeeze(nanmean(dFrepsAll(c==clust,r,cond*2-rep,:),1))); %% heatmap temporal order
-                ylim([-0.05 0.25]);%title(sprintf('sf %0.2f th %d',freq(cond*2-rep),orient(cond*2-rep)))
+                ylim([-0.1 0.5]);%title(sprintf('sf %0.2f th %d',freq(cond*2-rep),orient(cond*2-rep)))
                 % xlabel('secs'); ylabel('dF/F')
             end
             subplot(3,3,8); xlabel('secs'); subplot(3,3,4); ylabel('dF/F');
-            subplot(3,3,5)
-            %plot(squeeze(nanmean(dFrepsAll(c==clust,:,17,:),1)));
-            %ylim([-0.05 0.25]); title('flicker')
-            ths = (45:45:405)*pi/180;
-            polarplot(ths,tuning(clust,([2:2:16 2]) - rep),'Color',0.9*cols(clust,:) );% axis off
-            ax = gca; ax.RLim = [0 0.12]; ax.ThetaTick = 0:45:315; ax.RTick = []; %ax.TightInset = 1;%ax.ThetaTickLabel = {}; %ax.RTickLabel = {};
-            if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
-            
+%             subplot(3,3,5)
+%             %plot(squeeze(nanmean(dFrepsAll(c==clust,:,17,:),1)));
+%             %ylim([-0.05 0.25]); title('flicker')
+%             ths = (45:45:405)*pi/180;
+%             polarplot(ths,tuning(clust,([2:2:16 2]) - rep),'Color',0.9*cols(clust,:) );% axis off
+%             ax = gca; ax.RLim = [0 0.12]; ax.ThetaTick = 0:45:315; ax.RTick = []; %ax.TightInset = 1;%ax.ThetaTickLabel = {}; %ax.RTickLabel = {};
+%             if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
+%             
             % Plot tuning curve for the current cluster (clust)
-            subplot(2,2,3); % You can adjust this position as needed
+            subplot(3,3,5); % You can adjust this position as needed
             orient2= [0, 45, 90, 135, 180, 225, 270, 315, 360]
             plot(orient2,tuning(clust,([2:2:16 2]) - rep), 'o-', 'Color', 0.9*cols(clust,:), 'LineWidth', 2, 'MarkerSize', 6);
             xlabel('Orientation (degrees)');  % Adjust the x-axis label if needed (e.g., "Stimulus")
             ylabel('Tuning Strength (dF/F)');  % Adjust the y-axis label to match your data
             title(sprintf('Tuning Curve for Cluster %d', clust));
             xlim([0 360]); % If orientations go from 0 to 360 degrees
-            ylim([-0.01 0.15]); % Adjust the y-axis limits based on your data
+            ylim([-0.1 0.5]); % Adjust the y-axis limits based on your data
             grid on;
             if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
             
@@ -793,13 +821,13 @@ for clust = 1:nclust
             
             subplot(4,6,loc(cond))
             %plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)));
-              plot(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)),5));
+              plot(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond,:),1)),3));
 
               % title(sprintf('c %0.1f loc %i dir %i',contrast(cond*2-rep),positionX(cond*2-rep),orient(cond*2-rep)));
-            ylim([-0.05 0.25]); % was 0.25 on 120726
+            ylim(df_yrange); % was 0.25 on 120726
         end
         if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
-        figure
+  
     end
     
     if nstim ==24 & StimulusNum==1% 4ori 2sf 3tf
@@ -838,9 +866,10 @@ for clust = 1:nclust
             set(gcf,'defaultAxesColorOrder',jet(size(dFrepsAll,4)));
             for cond=1:24
                 subplot(4,6,loc(cond))
-                plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond + rep*24,:),1)));
+                    plot(medfilt1(squeeze(nanmean(dFrepsAll(c==clust,:,cond+rep*24,:),1)),3));
+       %  plot(squeeze(nanmean(dFrepsAll(c==clust,:,cond + rep*24,:),1)));
                 % title(sprintf('c %0.1f loc %i dir %i',contrast(cond*2-rep),positionX(cond*2-rep),orient(cond*2-rep)));
-                ylim([-0.05 0.25]);
+                ylim(df_yrange);
             end
             if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
         end
@@ -1304,6 +1333,16 @@ if nstim==24 & StimulusNum==7 %%% 4x6 spots, on only
     npanel = 24; nrow = 4; ncol = 6; offset = 0;
     pixPlot;
     pixPlotWeight;
+    
+       octoRetinotopy;
+    
+        rep=1;
+        figure
+        subplot(2,2,1); imshow(meanGreenImg);
+        subplot(2,2,2); imshow(topoOverlayImg{rep});
+        subplot(2,2,3); imshow(xpolarImg{rep});
+        subplot(2,2,4); imshow(ypolarImg{rep});
+        if exist('psfile','var'); set(gcf, 'PaperPositionMode', 'auto'); print('-dpsc',psfile,'-append'); end
     
 end
 

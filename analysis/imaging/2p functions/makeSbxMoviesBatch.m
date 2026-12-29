@@ -52,27 +52,26 @@ for i=1:length(d)
             imshow(mat2im(mn,gray,[lb ub]));
             title(fn);
             
-            if fullMovie
-                display('converting to movie')
-                cycMov= mat2im(img,gray,[lb ub]);
-                mov = immovie(permute(cycMov,[1 2 4 3]));
-                vid = VideoWriter(avifname);
-                vid.FrameRate=movierate;
-                open(vid);
-                display('writing movie')
-                writeVideo(vid,mov);
-                close(vid)
-            end
+if fullMovie
+    display('writing movie')
+    vid = VideoWriter(avifname);
+    vid.FrameRate = movierate;
+    open(vid);
+    for f = 1:size(img,3)
+        frame = mat2gray(img(:,:,f), [lb ub]);   % scales to 0-1, clips outside [lb ub]
+        writeVideo(vid, frame);
+    end
+    close(vid);
+end
             
             
         else
             sprintf('already made %s',avifname)
         end
-        
-    catch
-        sprintf('couldnt make movie')        
-        dbstop
-    end
+catch ME
+    fprintf('couldnt make movie: %s\n', ME.message);
+    disp(getReport(ME));
+end
     
 end
 

@@ -23,7 +23,9 @@ avifname = fullfile(avip,avif)
 display('reading data')
 tic
 
-alignData=0; showImages=1;
+% Claude noted this overrides the user input above, so taking it out
+% alignData=0; 
+showImages=1;
 
 showImages=1;
 
@@ -62,25 +64,45 @@ plot(lb,0,'g*'); plot(ub,0,'g*');
 lb = input('lower limit on range: ');
 ub = input('upper limit on range: ');
 
+% Claude replaced this section to cut down on memory usage
+% if fullMovie
+%     display('converting to movie')
+%     cycMov= mat2im(img,gray,[lb ub]);
+%     if compress
+%         mov = immovie(permute(cycMov,[1 2 4 3]));
+%         vid = VideoWriter([avifname(1:end-4) '_small.avi']);
+%         %   vid = VideoWriter([avifname(1:end-4) '_fullquality.avi']);
+%         %vid.Quality = 100;
+%         % for non-compressed
+%     else
+%         mov = cycMov(:,:,:,1);
+%         vid = VideoWriter([avifname(1:end-4) '_noCompress.avi'],'Grayscale AVI');
+%     end
+%     vid.FrameRate=movierate;
+%     
+%     open(vid);
+%     display('writing movie')
+%     writeVideo(vid,mov);
+%     close(vid)
+% end
 if fullMovie
-    display('converting to movie')
-    cycMov= mat2im(img,gray,[lb ub]);
+    display('writing movie')
     if compress
-        mov = immovie(permute(cycMov,[1 2 4 3]));
-        vid = VideoWriter([avifname(1:end-4) '_small.avi']);
-        %   vid = VideoWriter([avifname(1:end-4) '_fullquality.avi']);
-        %vid.Quality = 100;
-        % for non-compressed
+        vid = VideoWriter([avifname(1:end-4) '_small.avi']);   % Motion JPEG AVI
+        % vid.Quality = 75;   % optional: lower for smaller files
     else
-        mov = cycMov(:,:,:,1);
         vid = VideoWriter([avifname(1:end-4) '_noCompress.avi'],'Grayscale AVI');
     end
-    vid.FrameRate=movierate;
-    
+    vid.FrameRate = movierate;
     open(vid);
-    display('writing movie')
-    writeVideo(vid,mov);
-    close(vid)
+    for f = 1:size(img,3)
+        frame = mat2gray(img(:,:,f), [lb ub]);   % scales to 0-1, clips outside [lb ub]
+        if ~compress
+            frame = im2uint8(frame);             % Grayscale AVI expects uint8
+        end
+        writeVideo(vid, frame);
+    end
+    close(vid);
 end
 
 if cycMovie
@@ -108,14 +130,23 @@ if cycMovie
     for f = 1:frms
         cycAvg(:,:,f) = mean(imgInterp(:,:,f:frms:end),3);
     end
-    
-    cycMov= mat2im(cycAvg,gray,[lb ub]);
-    mov = immovie(permute(cycMov,[1 2 4 3]));
-    vid = VideoWriter([avifname(1:end-4) '_cycAvgArchive.avi'],'Archival');
-    vid.FrameRate=movierate;
-    open(vid);
-    display('writing movie')
-    writeVideo(vid,mov);
-    close(vid)
+ 
+    % Claude replaced this section to reduce memory usage
+%     cycMov= mat2im(cycAvg,gray,[lb ub]);
+%     mov = immovie(permute(cycMov,[1 2 4 3]));
+%     vid = VideoWriter([avifname(1:end-4) '_cycAvgArchive.avi'],'Archival');
+%     vid.FrameRate=movierate;
+%     open(vid);
+%     display('writing movie')
+%     writeVideo(vid,mov);
+%     close(vid)
+
+vid = VideoWriter([avifname(1:end-4) '_cycAvgArchive.avi'],'Archival');
+vid.FrameRate = movierate;
+open(vid);
+for f = 1:size(cycAvg,3)
+    writeVideo(vid, mat2gray(cycAvg(:,:,f), [lb ub]));
+end
+close(vid);
     
 end
